@@ -172,7 +172,7 @@ def createfourierdesignmatrix_solar_dm(toas, freqs, planetssb, sunssb, pos_t,
 def solar_wind_block(n_earth=None, ACE_prior=False, det_name='n_earth',
                      n_earth_bins=None, t_init=None, t_final=None,
                      include_swgp=True, swgp_prior='powerlaw', swgp_basis='fourier', gp_name="sw_gp",
-                     Tspan=None, modes=None, nmodes=15, dt=3, vary_swgp=True):
+                     Tspan=None, modes=None, nmodes=15, dt=3, vary_swgp=True, gp_marg=False):
     """
     Returns Solar Wind DM noise model. Recommended is a time-independent, deterministic model with
     Gaussian Process perturbations. Can choose from a variety of GP bases, basis sizes, and priors.
@@ -208,6 +208,8 @@ def solar_wind_block(n_earth=None, ACE_prior=False, det_name='n_earth',
         Only needed if swgp_basis is 'linear_interp'.
     :param vary_swgp:
         Whether to vary the SW GP hyperparameters or set them constant.
+    :param gp_marg:
+        Set True to use MarginalizingGP instead of BasisGP. Not recommended when vary_swgp=False
     """
 
     if n_earth is None and n_earth_bins is None and not ACE_prior:
@@ -312,8 +314,13 @@ def solar_wind_block(n_earth=None, ACE_prior=False, det_name='n_earth',
         
         else:
             raise ValueError('Invalid SWGP basis specified.')
-
-        gp_sw = gp_signals.BasisGP(sw_prior, sw_basis, name=gp_name)
+        
+        if gp_marg:
+            if vary_swgp:
+                print('WARNING! You said to vary chrom gp params and use MarginalizingGP, but this will be very slow.')
+            gp_sw = gp_signals.MarginalizingGP(sw_prior, sw_basis, name=gp_name)
+        else:
+            gp_sw = gp_signals.BasisGP(sw_prior, sw_basis, name=gp_name)
         sw_model += gp_sw
 
     return sw_model
