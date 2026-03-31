@@ -13,14 +13,15 @@ with open("HISTORY.rst") as history_file:
 
 requirements = [
     "numpy>=1.16.3",
-    "scipy>=1.2.0,<1.14.0",
+    "scipy>=1.2.0",
     "ephem>=3.7.6.0",
     "healpy>=1.14.0",
     "scikit-sparse>=0.4.5",
-    "pint-pulsar>=0.8.2",
-    "libstempo>=2.4.0",
-    "enterprise-pulsar>=3.3.0",
+    "enterprise-pulsar>=3.4.4",
+    "pyarrow>=16.1.0",
     "scikit-learn>=0.24",
+    "matplotlib>=3.1.0",
+    "six",
     "emcee",
     "ptmcmcsampler",
 ]

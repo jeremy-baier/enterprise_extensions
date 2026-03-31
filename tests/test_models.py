@@ -6,13 +6,13 @@
 import json
 import logging
 import os
-import pickle
 import numpy as np
 
 import pytest
 from enterprise import constants as const
 
 from enterprise_extensions import model_utils, models
+from enterprise.pulsar import FeatherPulsar
 
 testdir = os.path.dirname(os.path.abspath(__file__))
 datadir = os.path.join(testdir, 'data')
@@ -33,8 +33,7 @@ def dmx_psrs(caplog):
     caplog.set_level(logging.CRITICAL)
     psrs = []
     for p in psr_names:
-        with open(datadir+'/{0}_ng9yr_dmx_DE436_epsr.pkl'.format(p), 'rb') as fin:
-            psrs.append(pickle.load(fin))
+        psrs.append(FeatherPulsar.read_feather(datadir+'/{0}_ng9yr_dmx_DE436_epsr.feather'.format(p)))
 
     return psrs
 
@@ -48,8 +47,7 @@ def nodmx_psrs(caplog):
     caplog.set_level(logging.CRITICAL)
     psrs = []
     for p in psr_names:
-        with open(datadir+'/{0}_ng9yr_nodmx_DE436_epsr.pkl'.format(p), 'rb') as fin:
-            psrs.append(pickle.load(fin))
+        psrs.append(FeatherPulsar.read_feather(datadir+'/{0}_ng9yr_nodmx_DE436_epsr.feather'.format(p)))
 
     return psrs
 
@@ -80,23 +78,46 @@ def test_model_singlepsr_noise_faclike(nodmx_psrs, caplog):
 
 def test_model_singlepsr_noise_sw(nodmx_psrs, caplog):
     # caplog.set_level(logging.CRITICAL)
-    m=models.model_singlepsr_noise(nodmx_psrs[1], dm_sw_deter=True,
-                                   dm_sw_gp=True, swgp_basis='powerlaw')
+    m=models.model_singlepsr_noise(nodmx_psrs[1], dm_sw_deter=True, dm_sw_gp=True,
+                                   swgp_basis='fourier', swgp_prior='powerlaw',
+                                   swgp_modes=np.linspace(1/(10*const.yr), 35/(10*const.yr), 35)
+                                   )
+    assert hasattr(m, 'get_lnlikelihood')
+    x0 = {pname: p.sample() for pname, p in zip(m.param_names, m.params)}
+    m.get_lnlikelihood(x0)
+    m=models.model_singlepsr_noise(nodmx_psrs[1], dm_sw_deter=True, dm_sw_gp=True,
+                                   swgp_basis='fourier', swgp_prior='spectrum',
+                                   swgp_Nfreqs=75, Tspan=10*const.yr
+                                   )
+    assert hasattr(m, 'get_lnlikelihood')
+    x0 = [p.sample() for pname, p in zip(m.param_names, m.params)]  # hstack for free specs
+    m.get_lnlikelihood(np.hstack(x0))
+    m=models.model_singlepsr_noise(nodmx_psrs[1], dm_sw_deter=True, dm_sw_gp=True,
+                                   swgp_basis='linear_interp', swgp_prior='ridge', swgp_dt=1
+                                   )
+    assert hasattr(m, 'get_lnlikelihood')
+    x0 = {pname: p.sample() for pname, p in zip(m.param_names, m.params)}
+    m.get_lnlikelihood(x0)
+    m=models.model_singlepsr_noise(nodmx_psrs[1], dm_sw_deter=True, dm_sw_gp=True,
+                                   swgp_basis='linear_interp', swgp_prior='sq_exp', swgp_dt=15
+                                   )
+    assert hasattr(m, 'get_lnlikelihood')
+    x0 = {pname: p.sample() for pname, p in zip(m.param_names, m.params)}
+    m.get_lnlikelihood(x0)
+    m=models.model_singlepsr_noise(nodmx_psrs[1], dm_sw_deter=True, dm_sw_gp=True,
+                                   swgp_basis='linear_interp', swgp_prior='periodic', swgp_dt=45
+                                   )
     assert hasattr(m, 'get_lnlikelihood')
     x0 = {pname: p.sample() for pname, p in zip(m.param_names, m.params)}
     m.get_lnlikelihood(x0)
     m=models.model_singlepsr_noise(nodmx_psrs[1], dm_sw_deter=True,
-                                   dm_sw_gp=True, swgp_basis='periodic')
+                                   dm_sw_gp=True, swgp_basis="linear_interp", swgp_prior="sq_exp")
     assert hasattr(m, 'get_lnlikelihood')
     x0 = {pname: p.sample() for pname, p in zip(m.param_names, m.params)}
     m.get_lnlikelihood(x0)
-    m=models.model_singlepsr_noise(nodmx_psrs[1], dm_sw_deter=True,
-                                   dm_sw_gp=True, swgp_basis='sq_exp')
-    assert hasattr(m, 'get_lnlikelihood')
-    x0 = {pname: p.sample() for pname, p in zip(m.param_names, m.params)}
-    m.get_lnlikelihood(x0)
-    m=models.model_singlepsr_noise(nodmx_psrs[1], dm_sw_deter=True,
-                                   dm_sw_gp=True, swgp_basis='triangular')
+    m=models.model_singlepsr_noise(nodmx_psrs[1], dm_sw_deter=True, dm_sw_gp=True,
+                                   swgp_basis='triangular', swgp_prior='ridge'
+                                   )
     assert hasattr(m, 'get_lnlikelihood')
     x0 = {pname: p.sample() for pname, p in zip(m.param_names, m.params)}
     m.get_lnlikelihood(x0)
@@ -121,7 +142,7 @@ def test_model_singlepsr_noise_dip_cusp(nodmx_psrs, caplog):
                   'dm_dual_cusp_tmin': [54700, 57450],
                   'dm_dual_cusp_tmax': [54850, 57560], }
     m=models.model_singlepsr_noise(nodmx_psrs[1], dm_sw_deter=True,
-                                   dm_sw_gp=True, **dip_kwargs)
+                                   dm_sw_gp=True, Tspan=10*const.yr, **dip_kwargs)
     assert hasattr(m, 'get_lnlikelihood')
     x0 = {pname: p.sample() for pname, p in zip(m.param_names, m.params)}
     m.get_lnlikelihood(x0)
@@ -247,7 +268,7 @@ def test_model_singlepsr_noise_chrom_diag(nodmx_psrs, caplog):
 def test_model_singlepsr_noise_chrom_vary_idx(nodmx_psrs, caplog):
     # caplog.set_level(logging.CRITICAL)
     m=models.model_singlepsr_noise(nodmx_psrs[1], chrom_gp=True, vary_chrom=True,
-                                   chrom_gp_kernel='diag', chrom_idx='vary')
+                                   chrom_gp_kernel='diag', chrom_idx=None)
     assert hasattr(m, 'get_lnlikelihood')
     assert "J1713+0747_chrom_gp_idx" in m.param_names
     x0 = np.hstack([p.sample() for p in m.params])
